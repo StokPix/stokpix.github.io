@@ -535,5 +535,50 @@ document.querySelectorAll('[data-stripe]').forEach(function(a){
   }
 });
 </script>
+
+<!-- DESK BACKEND (print 2612161355): the free sign-up and the counter. OUTSIDE the generated blocks; Friday's run never touches it. -->
+<script>
+(function(){
+  var DB='https://firestore.googleapis.com/v1/projects/stokpix-desk/databases/(default)/documents/',
+      KEY='AIzaSyAafgy3HvE0xPMxyyWXXBqcIFPkPaQIb_I';
+  // one create, no SDK, no cookie; text/plain keeps it a simple request (no preflight), keepalive lets it outlive a click away
+  function put(col,f){
+    var fields={}; for(var k in f) fields[k]=(typeof f[k]==='boolean')?{booleanValue:f[k]}:{stringValue:String(f[k])};
+    return fetch(DB+col+'?key='+KEY,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({fields:fields}),
+                 keepalive:true,credentials:'omit',referrerPolicy:'no-referrer'});
+  }
+  // ── the counter: never counted = a webdriver, or a browser that once opened the page with #skip-me (#count-me clears it)
+  var skip=!!navigator.webdriver;
+  function flag(){try{if(location.hash==='#skip-me')localStorage.setItem('stokpix_skip','1');
+                      if(location.hash==='#count-me')localStorage.removeItem('stokpix_skip');
+                      if(localStorage.getItem('stokpix_skip')==='1')skip=true; else skip=!!navigator.webdriver;}catch(e){}}
+  flag(); window.addEventListener('hashchange',flag);
+  var ref='direct', h='';
+  try{ if(document.referrer){h=new URL(document.referrer).hostname.toLowerCase(); ref=/(^|\.)(x\.com|twitter\.com|t\.co)$/.test(h)?'x':'other';} }catch(e){ref='other';}
+  function hit(e){
+    if(skip) return;
+    try{ put('hits',{e:e,ref:ref,w:(window.innerWidth<720?'phone':'desk'),d:new Date().toISOString().slice(0,10)}).catch(function(){}); }catch(x){}
+  }
+  hit('view');
+  [['.mast .cta','join_top'],['.hero a[href="#join"]','join_hero'],['.door [data-stripe]','join_door'],['.bar-cta [data-stripe]','join_bar']]
+    .forEach(function(p){var a=document.querySelector(p[0]); if(a) a.addEventListener('click',function(){hit(p[1]);});});
+  // ── the free sign-up
+  var form=document.getElementById('free-form'); if(!form) return;
+  var ok=document.getElementById('free-ok'), err=document.getElementById('free-err'), btn=form.querySelector('button');
+  function done(){form.hidden=true; ok.hidden=false;}
+  form.addEventListener('submit',function(ev){
+    ev.preventDefault(); err.hidden=true;
+    if(form.website.value){done();return;}                                   // honeypot: show success, write nothing
+    var email=form.email.value.trim();
+    if(email.length>254||!/^[^@\s]+@[^@\s]+[.][^@\s]+$/.test(email)){err.hidden=false;return;}
+    var src=''; try{src=(sessionStorage.getItem('stokpix_src')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,12);}catch(e){}
+    btn.disabled=true;
+    put('subscribers',{email:email,consent:true,src:src||ref})
+      .then(function(r){if(r.ok){done();hit('free');}else{err.hidden=false;}})
+      .catch(function(){err.hidden=false;})
+      .then(function(){btn.disabled=false;});
+  });
+})();
+</script>
 </body>
 </html>
